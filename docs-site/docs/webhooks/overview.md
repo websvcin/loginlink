@@ -35,5 +35,7 @@ Deliveries are attempted with automatic retry and backoff on failure, both tunab
 | `tenant_admin.granted` / `tenant_admin.revoked` | A user is made, or stops being, a tenant admin |
 | `device.trust.granted` / `device.trust.revoked` | A device is marked trusted, or has that trust removed |
 | `tenant_join.requested` / `tenant_join.approved` / `tenant_join.denied` / `tenant_join.expired` | A [join request](../console/onboarding-and-membership#reviewing-join-requests) is submitted, decided, or lapses |
+| `access_request.created` / `access_request.approved` / `access_request.declined` | A person [requests a role](../console/roles-and-relationships#access-requests--letting-people-ask-for-a-role) themselves, and an admin approves or declines it |
+| `user.access_ended` | [End access now](../console/user-management#end-access-now) ends every session, refresh token, and already-issued access/ID token a person currently holds — `{ "userId", "sub" }` |
 
 The exact event catalog (with sample payloads) is also shown when creating a webhook in Console, since it's added to as new features ship.

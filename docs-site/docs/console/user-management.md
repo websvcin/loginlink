@@ -41,9 +41,15 @@ In the Users and Admins lists, each person has a coloured circle with their late
 There are two different ways an account stops being able to sign in:
 
 - **Suspend** is the longer-term switch. It stays until you **Restore** the account.
-- **Lock** is a timed block on new sign-ins. An account is locked **automatically** for a while after repeated wrong passwords, and an admin can also lock it **on purpose** from the **Lock** button in the user header: 15 minutes to 7 days, a custom length, or **until I unlock it**, with an optional reason and an option to end the person's current sessions too. A locked account shows a red banner on every tab with who locked it and why, and **Unlock now** clears it (manual or automatic).
+- **Lock** is a timed block on new sign-ins. An account is locked **automatically** for a while after repeated wrong passwords, and an admin can also lock it **on purpose** from the **Lock** button in the user header: 15 minutes to 7 days, a custom length, or **until I unlock it**, with an optional reason, an option to end the person's current sessions too, and a stronger option to **also end access now** (see below). A locked account shows a red banner on every tab with who locked it and why, and **Unlock now** clears it (manual or automatic).
 
 You cannot lock your own account. Every lock and unlock is written to the audit log.
+
+### End access now
+
+Locking or ending a session only stops **new** sign-ins and kills the browser session — passes already issued (refresh tokens, access tokens) keep working until they expire in any app that doesn't check back with LoginLink on every call. **End access now**, from the user header's row menu, goes further: every session, refresh token, and already-issued access/ID token this person currently holds stops working **immediately**. The account itself is untouched — not locked, not suspended — so they can sign in again right away; this only ends what they're currently holding.
+
+The same "also end access now" checkbox is offered next to **Also end their current sessions** on the Lock popover, and next to **Also revoke access to this app** when removing a tenant-wide or app-specific role on the **Roles & Access** tab — each is its own, independent checkbox. Available via the Management API too: `POST /api/v1/users/{id}/end-access` and `DELETE /api/v1/users/{id}/roles/{roleId}?endAccess=true` — see [Management API](../api-reference/management-api-reference#end-access-now--managesessions).
 
 ## The Activity tab
 

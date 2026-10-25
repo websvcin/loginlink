@@ -4,7 +4,7 @@ title: Roles & Relationships
 
 # Roles & Relationships
 
-Beyond the app-specific roles covered in [Apps & Connectors](./apps-and-connectors), your organization has tenant-wide roles, a way to sync role assignments from an external system, and a labeling system — Relationship Tags — for governing what different kinds of accounts are allowed to do to themselves.
+Beyond the app-specific roles covered in [Apps & Connectors](./apps-and-connectors), your organization has tenant-wide roles, a way for people to ask for a role themselves, a way to sync role assignments from an external system, and a labeling system — Relationship Tags — for governing what different kinds of accounts are allowed to do to themselves.
 
 ## Tenant-wide roles
 
@@ -18,6 +18,14 @@ Each role's row shows how many users currently hold it. Deleting a role also rem
 
 Rather than assigning roles one user at a time from each user's own page, **Console → Roles → (select a role) → Members** lets you work from the role's side: see everyone who currently has it, search your organization for someone to add, and remove someone directly from the list. This is the same underlying assignment as the per-user Roles & Access tab in [Managing Users](./user-management) — just entered from the opposite direction, useful when you're staffing up a role rather than auditing one person.
 
+## Access Requests — letting people ask for a role
+
+Besides an admin assigning roles directly, a signed-in person can ask for one themselves at their own **Request access** page (under their account menu), choosing from tenant-wide and app-specific roles they don't already hold, with an optional note explaining why. Nothing changes until an admin decides.
+
+**Console → Access Requests** is the review queue: each pending request shows who's asking, which role (and which app, for an app-specific one), their note, and when they asked, with one-click **Approve** or **Decline** and an optional note of your own. Approving grants the role immediately, through the same path as assigning it directly from Roles or a user's own page — it's a normal role assignment from that point on, not a separate kind of grant. A badge next to **Access Requests** in the sidebar shows how many are waiting. Switch between **Pending**, **Approved** and **Declined** with the tabs at the top to see history.
+
+An app that wants to offer its own "Request access" button can send someone straight to a specific role instead of the full picker. There's no API for an app to submit a request on someone's behalf — only the person themselves, signed in, can start one; see [Management API](../api-reference/management-api-reference#access-requests--manageaccessrequests) for the admin-side actions (list, approve, decline) available there.
+
 ## Role Sync — pulling assignments from an external system
 
 **Console → Role Sync** (titled **"External Role Sync"** on the page itself) lets you configure one or more independent **sources** that push role assignments into LoginLink automatically, instead of assigning everyone by hand — each with its own connector, its own target (tenant-wide or one app), and its own schedule if it has one:
@@ -26,6 +34,8 @@ Rather than assigning roles one user at a time from each user's own page, **Cons
 - **Upload CSV** — a one-time file upload (columns: `role_name`, `description`, `user_email`), no ongoing connection — a one-shot import: upload a file, and the same run both applies the mapping and reports the result immediately.
 
 Each source targets either your tenant-wide roles or one specific app's roles, so you can run, for example, a company-wide HR sync alongside a separate CSV import that only assigns roles within one internal tool. A sync run reports how many roles were newly created, how many already existed and were left alone, how many assignments were applied, and how many were skipped because no matching local user was found — so a partial or confusing sync is never silent.
+
+A Generic REST source's "Sync now" is also available through the [Management API](../api-reference/management-api-reference#role-sync-sources--managerolesync) (`POST /api/v1/role-sync-sources/{id}/sync`), so the system on the other end can trigger a sync itself right after a change, rather than waiting for the next scheduled sweep.
 
 ![The External Role Sync page's empty state and "Add a sync source" form, with Generic REST and CSV Import as data source options](/img/screenshots/console-role-sync.png)
 

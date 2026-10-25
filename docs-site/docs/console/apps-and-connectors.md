@@ -25,6 +25,7 @@ On save, LoginLink also creates two default app-specific roles (`admin`, `user`)
 **Console → Apps → (select an app)** covers:
 
 - **Redirect URIs** — the primary one plus any additional ones, revalidated as absolute URLs on save.
+- **Sign-out return addresses** — where `/logout` may send the user back to afterward (RP-Initiated Logout 1.0), one per line. Optional: leave empty and `/logout` just shows the ordinary confirmation page, same as before this existed. See [OAuth / OIDC Endpoints](../api-reference/oauth-oidc-endpoints#signing-out).
 - **Logo URL**, **Require PKCE**.
 - **Device Flow** — lets this app use the OAuth device authorization grant, but only if your organization has device flow enabled at all; a stale form submission can't silently re-enable it if an admin turned the tenant-wide setting off in between.
 - **Who can sign in** — two independent checkboxes, **end users** and **tenant admins**. At least one must stay checked; unchecking both is rejected outright rather than silently defaulting to one of them, since either default could be exactly the opposite of what an admin who unchecked both intended. See [Cross-Surface Sign-In](../authentication/cross-surface-sign-in) for what enabling tenant-admin sign-in actually does.

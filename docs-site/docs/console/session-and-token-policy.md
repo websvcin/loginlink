@@ -44,6 +44,13 @@ Also on **Console → Token Settings** — whether your organization's tokens ar
 
 This page shows **Using platform default** or **Override active**, mirroring the lifetime fields above: a platform owner sets the instance-wide default (off, unless they change it at **Admin → Platform Settings → Host & Branding**), and your own choice here always overrides it.
 
+## Sign-in prompts and standard sign-out
+
+Two related OIDC behaviors apps can invoke directly, with no tenant-wide policy switch of their own:
+
+- **`prompt` on `/authorize`** — an app can force a fresh sign-in (`prompt=login`), ask for a completely silent attempt (`prompt=none`), or rely on the account picker always showing by default (`prompt=select_account`, LoginLink's normal behavior regardless). See [OAuth / OIDC Endpoints](../api-reference/oauth-oidc-endpoints#prompt-and-login_hint).
+- **Standard sign-out (RP-Initiated Logout)** — `/logout` can redirect back to the app afterward, once the app has registered where. That's a per-app setting: **Console → your app → Sign-out return addresses** (see [Apps & Connectors](./apps-and-connectors)), not a tenant-wide policy here.
+
 ## Device Authorization Grant (device flow)
 
 For sign-in on input-constrained devices (TVs, CLIs) via the OAuth device code flow:

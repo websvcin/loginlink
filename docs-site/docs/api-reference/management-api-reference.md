@@ -56,6 +56,7 @@ Each endpoint group below names the capability it needs. Capabilities are ticked
 | `ManageMigration` | Read migration status | Database migration status |
 | `ManageWebhooks` | Manage webhooks | Webhook endpoints |
 | `ManageNotificationSettings` | Manage notification settings | Notification channels |
+| `ManageAccessRequests` | Manage access requests | Role access requests — list, approve, decline |
 
 Grant a credential only what it needs — a token can never do more than the capabilities ticked on its credential.
 
@@ -145,7 +146,23 @@ POST /api/v1/users/42/lock
 → 200 { "userId": 42, "locked": true, "lockedUntil": "2026-09-28T11:30:00Z", "indefinite": false }
 ```
 
-Send `"indefinite": true` instead of `durationMinutes` (1 to 2,628,000) to lock until an unlock. A lock blocks new sign-ins; `endSessions` also ends the person's current sessions. It is separate from suspend and is audited like the Console action. `unlock` clears a manual or automatic lock and the failed-attempt counter. `risk` returns `{ "userId", "score", "tier", "locked" }` from the latest scored sign-in (`score` and `tier` are null before the first one).
+Send `"indefinite": true` instead of `durationMinutes` (1 to 2,628,000) to lock until an unlock. A lock blocks new sign-ins; `endSessions` also ends the person's current sessions. `endAccess` is stronger still — it also revokes every refresh token and makes every already-issued access/ID token dead the instant anything checks (see **End access now** below); when both are sent, `endAccess` takes precedence. Locking is separate from suspend and is audited like the Console action. `unlock` clears a manual or automatic lock and the failed-attempt counter. `risk` returns `{ "userId", "score", "tier", "locked" }` from the latest scored sign-in (`score` and `tier` are null before the first one).
+
+### End access now — `ManageSessions`
+
+```
+POST /api/v1/users/{id}/end-access
+{ "reason": "device reported lost" }
+```
+
+```json
+200
+{ "userId": 42, "accessEnded": true }
+```
+
+Stronger than locking or ending sessions: every session, refresh token, and already-issued access/ID token this person's apps currently hold stops working **immediately** — not just at their next sign-in attempt or token refresh. A stateless access/ID token has no per-token revocation row, so this works by recording a per-person cutoff (`tokens_invalid_before`) that `/introspect` and `/userinfo` both check against each token's own `iat`. Publishes the `user.access_ended` webhook event. The account itself is untouched — not locked, not suspended — so the person can sign in again right away.
+
+The same cutoff can be applied as a side effect of removing a role: see **Grant / revoke a role** below.
 
 ### Sessions — `ReadSessions` / `ManageSessions`
 
@@ -165,9 +182,12 @@ Revoking all returns `{ "userId": 42, "revokedCount": 3 }`; revoking one returns
 ### Grant / revoke a role — `ManageRoles`
 
 ```
-POST   /api/v1/users/{id}/roles        { "roleId": 1 }   → 201 { "userId": 42, "roleId": 1 }
-DELETE /api/v1/users/{id}/roles/{roleId}                 → 200 { "userId": 42, "roleId": 1 }
+POST   /api/v1/users/{id}/roles                              { "roleId": 1 }   → 201 { "userId": 42, "roleId": 1 }
+DELETE /api/v1/users/{id}/roles/{roleId}                                       → 200 { "userId": 42, "roleId": 1, "accessEnded": false }
+DELETE /api/v1/users/{id}/roles/{roleId}?endAccess=true                        → 200 { "userId": 42, "roleId": 1, "accessEnded": true }
 ```
+
+`?endAccess=true` also runs **End access now** (above) for this person, so the removal takes effect immediately in apps that don't check back with LoginLink, instead of only once their current token expires.
 
 ---
 
@@ -205,7 +225,8 @@ DELETE /api/v1/apps/{appId}/roles/{roleId}
 
 ```
 POST /api/v1/apps
-{ "name": "Internal Tool", "redirectUris": ["https://internal.yourapp.com/callback"] }
+{ "name": "Internal Tool", "redirectUris": ["https://internal.yourapp.com/callback"],
+  "postLogoutRedirectUris": ["https://internal.yourapp.com/signed-out"] }
 ```
 
 ```json
@@ -213,7 +234,7 @@ POST /api/v1/apps
 { "appId": 7, "clientId": "b3f1...", "clientSecret": "sK9x..." }
 ```
 
-`name` and at least one absolute `redirectUris` entry are required. The `clientSecret` is shown exactly once — store it immediately.
+`name` and at least one absolute `redirectUris` entry are required. `postLogoutRedirectUris` is optional — see [RP-Initiated Logout](oauth-oidc-endpoints#signing-out). The `clientSecret` is shown exactly once — store it immediately.
 
 ### List, get, update, delete
 
@@ -227,7 +248,8 @@ DELETE /api/v1/apps/{id}                 → { "appId": 7, "deleted": true }
 ```json
 200
 { "appId": 7, "name": "Internal Tool", "clientId": "b3f1...", "redirectUri": "https://…/callback",
-  "clientType": "confidential", "requirePkce": true, "allowDeviceFlow": false, "createdAt": "…" }
+  "clientType": "confidential", "requirePkce": true, "allowDeviceFlow": false,
+  "postLogoutRedirectUris": ["https://…/signed-out"], "createdAt": "…" }
 ```
 
 `PATCH` accepts any of:
@@ -237,6 +259,7 @@ DELETE /api/v1/apps/{id}                 → { "appId": 7, "deleted": true }
 | `name` | Display name |
 | `redirectUri` | The primary redirect URI |
 | `additionalRedirectUris` | Extra allowed redirect URIs (replaces the list) |
+| `postLogoutRedirectUris` | Addresses `/logout` may send the user back to (replaces the list) — see [RP-Initiated Logout](oauth-oidc-endpoints#signing-out) |
 | `requirePkce` | Require PKCE for the authorization-code flow |
 | `allowEndUserSignIn` | Whether ordinary users may sign in to this app |
 | `allowTenantAdminSignIn` | Whether organization administrators may sign in to this app |
@@ -337,6 +360,30 @@ DELETE /api/v1/admins/{userId}                                   → { "userId":
 ```
 
 `role` is `owner` or `admin` (default `admin`). The `owner` role can't be revoked, and the last remaining administrator can't be removed; a refused change returns `400` with the reason.
+
+## Access requests — `ManageAccessRequests`
+
+Admin-side actions only. There is **no** endpoint to create a request on someone's behalf — a person can only ever submit one themselves, signed in at their own `/profile/request-access` page. This mirrors every major IdP's own access-governance product: the request form and the approval inbox live on the identity provider's own domain, never the relying app.
+
+```
+GET  /api/v1/access-requests?status=pending
+POST /api/v1/access-requests/{id}/approve    { "note": "…" }
+POST /api/v1/access-requests/{id}/decline    { "note": "…" }
+```
+
+`status` is `pending` (default), `approved`, `declined`, or `all`.
+
+```json
+200
+[{
+  "requestId": 12, "userId": 42, "userName": "Jane Doe", "userEmail": "jane@example.com",
+  "scope": "app", "roleId": 3, "roleName": "Finance Reports — Reader", "appId": 7, "appName": "MyDash",
+  "status": "pending", "requesterNote": "Need this for month-end close",
+  "requestedAt": "…", "decidedAt": null, "decisionNote": null
+}]
+```
+
+Approving actually grants the role, the same write path Console's own Roles page uses — it isn't just a status change. Declining only records the decision. Both publish a webhook event (`access_request.approved` / `access_request.declined`); submission publishes `access_request.created`.
 
 ## Invitations — `ManageInvitations`
 
@@ -509,9 +556,12 @@ GET    /api/v1/role-sync-sources
 POST   /api/v1/role-sync-sources             { "name": "Directory", "connectorName": "<installed role-sync connector>", "targetAppId": 7 }  → 201
 PATCH  /api/v1/role-sync-sources/{id}/enabled    true | false        (raw JSON boolean body)
 DELETE /api/v1/role-sync-sources/{id}
+POST   /api/v1/role-sync-sources/{id}/sync
 ```
 
 `name` and `connectorName` are required; `targetAppId` is optional. Listing returns `sourceId`, `name`, `connectorName`, `targetAppId`, `enabled`, `lastSyncedAt`.
+
+`POST .../sync` runs a sync immediately, the same action the Console "Sync now" button triggers, and returns `{ "sourceId", "newRoles", "unchangedRoles", "assignmentsApplied", "unmatchedAssignments" }`. Useful right after a change on the source system so a role's description is current at once, instead of waiting for the next scheduled sweep (currently daily; an hourly schedule needs the connector's own config to expose it).
 
 ## Tenant configuration — `ManageTenantConfig`
 
