@@ -35,7 +35,11 @@ Deliveries are attempted with automatic retry and backoff on failure, both tunab
 | `tenant_admin.granted` / `tenant_admin.revoked` | A user is made, or stops being, a tenant admin |
 | `device.trust.granted` / `device.trust.revoked` | A device is marked trusted, or has that trust removed |
 | `tenant_join.requested` / `tenant_join.approved` / `tenant_join.denied` / `tenant_join.expired` | A [join request](../console/onboarding-and-membership#reviewing-join-requests) is submitted, decided, or lapses |
-| `access_request.created` / `access_request.approved` / `access_request.declined` | A person [requests a role](../console/roles-and-relationships#access-requests--letting-people-ask-for-a-role) themselves, and an admin approves or declines it |
+| `access_request.created` / `access_request.approved` / `access_request.declined` | A person [requests a role](../console/roles-and-relationships#access-requests--letting-people-ask-for-a-role) themselves, and an admin — or the app's own [manager](../console/app-managers) — approves or declines it |
 | `user.access_ended` | [End access now](../console/user-management#end-access-now) ends every session, refresh token, and already-issued access/ID token a person currently holds — `{ "userId", "sub" }` |
+| `role.created` / `role.updated` / `role.deleted` | A tenant-wide or app-scoped role is created, renamed, or deleted — useful for flagging a dashboard that still names a role which no longer exists |
+| `app_manager.added` / `app_manager.removed` | Someone is named, or stops being, a [delegated manager](../console/app-managers) of one app |
+| `app_attribute.created` / `app_attribute.updated` / `app_attribute.deleted` | An [app attribute](../console/app-attributes) definition (e.g. a persona list) is created, changed, or removed |
+| `app_attribute.assigned` / `app_attribute.unassigned` | A person's values for one [app attribute](../console/app-attributes) become non-empty, or empty |
 
 The exact event catalog (with sample payloads) is also shown when creating a webhook in Console, since it's added to as new features ship.

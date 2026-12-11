@@ -45,6 +45,8 @@ The same refresh token works with or without `resource` — an app signs in once
 | `org` | The organization's slug |
 | `sub`, `scope`, `user_kind` | Same as the app's own token |
 | `roles` | **Not narrowed** — identical to what the app's own token would carry (tenant-wide ∪ the app's own app-scoped roles) |
+| `app_roles` | **Not narrowed** either — the same app-only role claim (see [Apps & Connectors](../console/apps-and-connectors#per-app-roles)) the requesting app's own token would carry: just that app's own app-scoped roles, with no organization-wide roles unioned in. Omitted if the app has no app-scoped roles for this user. |
+| `app_attributes` | **Not narrowed** either — the requesting app's own admin-set attributes (see [App Attributes](../console/app-attributes)), e.g. `{ "personas": ["accounts"] }`. Omitted entirely if this user holds no values for this app. |
 | `email` (and `phone_number`/`preferred_username` if enabled) | The signed-in user's human-readable identifier(s), same [Add to tokens](../console/identifiers-and-custom-fields#add-to-tokens) settings as the app's own access token — email is on by default so `sub` is never the only thing identifying the subject |
 
 No ID token is issued alongside an API-audience access token — an API token has no sign-in event of its own to describe. A request made *without* `resource` is completely unaffected: `aud` stays the app's client ID, exactly as before.

@@ -57,8 +57,13 @@ Each endpoint group below names the capability it needs. Capabilities are ticked
 | `ManageWebhooks` | Manage webhooks | Webhook endpoints |
 | `ManageNotificationSettings` | Manage notification settings | Notification channels |
 | `ManageAccessRequests` | Manage access requests | Role access requests — list, approve, decline |
+| `ManageAppAttributes` | Manage app attributes | Admin-set, per-app attributes (e.g. personas) and who holds them |
 
 Grant a credential only what it needs — a token can never do more than the capabilities ticked on its credential.
+
+### A manager's own token, instead of an organization credential
+
+Five capabilities — `ManageRoles`, `ManageAccessRequests`, `ManageAccessRules`, `ManageAppAttributes`, and app access mode (part of `RegisterApps`) — also accept a different kind of bearer token: an ordinary person's own access token for an app they've been named an [app manager](../console/app-managers) of, in place of an organization-wide Management API credential. The check is scoped to **that one app** per call — the same token gets `403 insufficient_scope` the moment it names any other app. This lets an integrator like a database dashboard act *as the manager who's signed into it*, with LoginLink enforcing the limit, rather than needing an organization key with tenant-wide reach. Each endpoint this applies to says so explicitly below.
 
 ---
 
@@ -196,26 +201,31 @@ DELETE /api/v1/users/{id}/roles/{roleId}?endAccess=true                        �
 Tenant-wide roles.
 
 ```
-GET    /api/v1/roles                     → [{ "roleId": 1, "name": "Support", "description": "…" }]
+GET    /api/v1/roles                     → [{ "roleId": 1, "name": "Support", "description": "…", "requestable": "hidden" }]
 GET    /api/v1/roles/{id}
-POST   /api/v1/roles                     { "name": "Support", "description": "Support team" }  → 201
-PATCH  /api/v1/roles/{id}                { "name": "…", "description": "…" }
+POST   /api/v1/roles                     { "name": "Support", "description": "Support team", "requestable": "listed" }  → 201
+PATCH  /api/v1/roles/{id}                { "name": "…", "description": "…", "requestable": "…", "visibleToTagId": 3 }
 DELETE /api/v1/roles/{id}                → { "roleId": 1, "deleted": true }
 GET    /api/v1/roles/{id}/members        → [{ "userId": 42, "email": "…", "name": "…" }]
 ```
 
-`name` is required on create and update.
+`name` is required on create and update. `requestable` is one of `hidden` (default — never shown on [Request access](../console/roles-and-relationships#access-requests--letting-people-ask-for-a-role)), `listed`, `link_only`, or `visible_to_tag` (requires `visibleToTagId`, a [Relationship Tag](../console/roles-and-relationships#relationship-tags) id).
 
 ### App-scoped roles
 
-Roles that belong to one app rather than the whole tenant.
+Roles that belong to one app rather than the whole tenant. Takes the same `requestable`/`visibleToTagId` fields as above.
 
 ```
 GET    /api/v1/apps/{appId}/roles
-POST   /api/v1/apps/{appId}/roles                 { "name": "Editor", "description": "…" }  → 201
-PATCH  /api/v1/apps/{appId}/roles/{roleId}        { "name": "…", "description": "…" }
+POST   /api/v1/apps/{appId}/roles                 { "name": "Editor", "description": "…", "requestable": "…" }  → 201
+PATCH  /api/v1/apps/{appId}/roles/{roleId}        { "name": "…", "description": "…", "requestable": "…" }
 DELETE /api/v1/apps/{appId}/roles/{roleId}
+GET    /api/v1/apps/{appId}/roles/{roleId}/members                       → [{ "userId": 42, "email": "…", "name": "…" }]
+POST   /api/v1/apps/{appId}/roles/{roleId}/members        { "userId": 42 }
+DELETE /api/v1/apps/{appId}/roles/{roleId}/members/{userId}?endAccess=true
 ```
+
+`endAccess=true` on removal also [ends that user's access](../console/user-management#end-access-now) to this app right away, rather than just the role. Accepts [a manager's own token](#a-managers-own-token-instead-of-an-organization-credential) for the one app they manage, as well as an organization credential with `ManageRoles`.
 
 ---
 
@@ -331,6 +341,35 @@ PUT /api/v1/apps/{id}/token-attributes
 
 `PUT` replaces the whole allow-list. Refused with `400 unauthorized_client` for a public app — token attributes only ever work for a confidential app's own authenticated backend, never a browser or mobile client. A name that's reserved (any claim LoginLink itself sets) or already used by a [custom field](../console/identifiers-and-custom-fields) for this tenant is rejected with `400 invalid_request`, naming it.
 
+### App attributes — `ManageAppAttributes`
+
+Admin-set, per-app attributes such as personas — see [App Attributes](../console/app-attributes) for the full picture. Accepts [a manager's own token](#a-managers-own-token-instead-of-an-organization-credential) for the one app they manage, as well as an organization credential.
+
+```
+GET    /api/v1/apps/{appId}/attributes
+POST   /api/v1/apps/{appId}/attributes
+{ "key": "personas", "label": "Personas", "type": "multi_select",
+  "values": [{ "value": "accounts", "label": "Accounts" }, { "value": "sales", "label": "Sales" }] }
+→ 201
+
+GET    /api/v1/apps/{appId}/attributes/{key}
+PATCH  /api/v1/apps/{appId}/attributes/{key}        { "label": "…", "values": […], "clearHolders": false }
+DELETE /api/v1/apps/{appId}/attributes/{key}?clearHolders=false
+GET    /api/v1/apps/{appId}/attributes/{key}/members?value=accounts&limit=50
+```
+
+`type` is `select` (one value) or `multi_select` (several, default). `key` matches `^[a-z][a-z0-9_]{0,39}$` and can't collide with a [custom field](../console/identifiers-and-custom-fields) or [token attribute](../authentication/token-attributes) name. Removing a value, or deleting the attribute, that one or more people hold is refused with `409 holders_exist` and a `holderCount`, unless the `PATCH`/`DELETE` also sets `clearHolders: true`.
+
+```
+GET  /api/v1/apps/{appId}/users/{userId}/attributes                 → [{ "key": "personas", "values": ["accounts"] }]
+PUT  /api/v1/apps/{appId}/users/{userId}/attributes/{key}            { "values": ["accounts", "sales"] }
+DELETE /api/v1/apps/{appId}/users/{userId}/attributes/{key}
+```
+
+`PUT` replaces the person's whole value list for that attribute (`select` accepts at most one); `DELETE` clears it. Both appear in that app's next-issued access token as `app_attributes` — see [APIs (Resource Servers)](../authentication/apis-resource-servers#whats-on-the-token) for the exact claim shape.
+
+Managing *who may manage one app* (app managers themselves) is Console-only today — **App → Managers** — with no Management API endpoint; see [App Managers](../console/app-managers).
+
 ---
 
 ## APIs — `ManageApis`
@@ -366,12 +405,12 @@ DELETE /api/v1/admins/{userId}                                   → { "userId":
 Admin-side actions only. There is **no** endpoint to create a request on someone's behalf — a person can only ever submit one themselves, signed in at their own `/profile/request-access` page. This mirrors every major IdP's own access-governance product: the request form and the approval inbox live on the identity provider's own domain, never the relying app.
 
 ```
-GET  /api/v1/access-requests?status=pending
+GET  /api/v1/access-requests?status=pending&appId=28
 POST /api/v1/access-requests/{id}/approve    { "note": "…" }
 POST /api/v1/access-requests/{id}/decline    { "note": "…" }
 ```
 
-`status` is `pending` (default), `approved`, `declined`, or `all`.
+`status` is `pending` (default), `approved`, `declined`, or `all`. `appId` is optional for an organization credential (omit it to see every app's requests) but **required** when calling with [a manager's own access token](#a-managers-own-token-instead-of-an-organization-credential) instead of an organization credential — a manager only ever sees the one app they manage, named explicitly, and gets `403` if they name any other. Approve/decline accept a manager's token the same way, scoped to that request's own app.
 
 ```json
 200

@@ -48,8 +48,9 @@ Removing an app deletes its own service account only if no other app still refer
 
 - **Open** (default) — any user in your organization can sign in to this app.
 - **Restricted** — only users you explicitly grant access to can sign in; everyone else is turned away before roles or connectors even come into play.
+- **Only people with a role in this app** — access follows this app's own roles directly: holding any app-scoped role lets someone in, and losing their last one ends their access immediately, with no separate guest list or group to keep in sync. This is the access mode used by [per-app managers and attributes](./app-managers#the-model-one-app-per-database) for a "nobody's let into a database's app until they hold a role in it" setup. Console-only today — there's no Management API field for this mode yet, only `restricted` (see [Management API Reference](../api-reference/management-api-reference#app-access--registerapps)).
 
-The page opens with one plain choice, **Everyone in my organization** or **Only people I choose**, and a live count ("12 of 48 can sign in"). When you choose "Only people I choose":
+The page opens with one plain choice among the three above, and (for Open/Restricted) a live count ("12 of 48 can sign in"). When you choose "Only people I choose":
 
 - **Grant by group** lets in everyone who carries a [Relationship Tag](./roles-and-relationships), for example all Vendors, including people tagged later. There is no separate group to maintain: the tag is the group, and access is checked live at each sign-in to the app.
 - **People** is a searchable, filterable, paged list with per-person and bulk **Grant** / **Revoke**. Someone who gets in through a group shows as "Through group" and can be **Excluded** individually; an individual grant still overrides an exclusion.
@@ -60,6 +61,10 @@ The page opens with one plain choice, **Everyone in my organization** or **Only 
 ## Per-app roles
 
 **App → Roles** defines this app's own private role vocabulary, separate from your organization's tenant-wide roles (see [Core Concepts](../getting-started/core-concepts#roles)). An app-specific role only ever shows up in that app's access token; assigning it to a user happens from the user's own Roles & Access tab (see [Managing Users](./user-management)), not here. Deleting a role also removes it from every user who had it.
+
+By default, the token's `roles` claim is the **union** of this user's tenant-wide roles and this app's own roles — an organization-wide role applies inside every app. Apps that need least privilege per app (several independent apps, each wanting to see only its own roles — see [Per-App Managers & Attributes](./app-managers)) can instead read the separate **`app_roles`** claim, which carries only this app's own roles, never the tenant-wide ones. `roles` is unaffected either way; `app_roles` is purely additive.
+
+Each role also has a **requestable** setting controlling whether it shows up on someone's own "Request access" page: **hidden** (default — an admin must add it directly), **listed** (shown to everyone), **by link only** (shown only to someone who opens a direct link to it), or **visible to a tag** (shown only to people carrying a chosen [Relationship Tag](./roles-and-relationships#relationship-tags)). See [Access Requests](./roles-and-relationships#access-requests--letting-people-ask-for-a-role).
 
 ## Per-app self-signup settings
 
@@ -113,6 +118,7 @@ On **App → Connectors** (labeled **"Sign-in providers"** on the page itself), 
 
 ## Related reading
 
+- [Per-App Managers & Attributes](./app-managers) — delegating administration of one app, and defining admin-set attributes like personas on it
 - [Cross-Surface Sign-In](../authentication/cross-surface-sign-in)
 - [Management API](../automating-your-tenant/management-api) — registering and managing apps by script instead of by hand
 - [Core Concepts](../getting-started/core-concepts) — the Apps and Roles entities at the API level

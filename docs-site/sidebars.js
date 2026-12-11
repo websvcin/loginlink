@@ -38,6 +38,8 @@ const sidebars = {
         'console/risk-and-anti-abuse',
         'console/access-rules',
         'console/identifiers-and-custom-fields',
+        'console/app-managers',
+        'console/app-attributes',
         'console/delegated-access',
         'console/risk-monitoring-and-alerts',
         'console/webhooks-administration',
