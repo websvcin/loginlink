@@ -4,7 +4,7 @@ title: Advanced Sign-in Options
 
 # Advanced Sign-in Options
 
-Three tenant-wide behavior toggles for specific sign-in mechanics, grouped under one Console sidebar section: **WebAuthn Settings**, **Device Flow Settings**, and **Magic Link Cross-Device Settings**.
+Tenant-wide behavior settings for specific sign-in mechanics, grouped under one Console sidebar section: **WebAuthn Settings**, **Device Flow Settings**, and **Magic Link Cross-Device Settings**.
 
 ## WebAuthn / Passkey Settings
 
@@ -28,14 +28,11 @@ The tenant-wide on/off switch for the OAuth device authorization grant (also cov
 
 ## Magic Link Cross-Device Settings
 
-Lets a user request a magic sign-in link on one device and open it on another — the requesting device (e.g. a desktop mid-sign-in) completes automatically once the link is opened elsewhere (e.g. tapped from the email on their phone). Two controls:
+Unlike the two settings above, this isn't an on/off toggle — a user requesting a magic sign-in link always gets a link that can work across devices; whether it completes instantly or asks for approval is decided automatically by where it's opened (same browser that requested it vs. anywhere else). See [Magic Link → Cross-device sign-in](../authentication/magic-link#cross-device-sign-in) for the full mechanics. This page has one control:
 
-- **Enable cross-device sign-in for this tenant** — like other tenant-wide toggles here, only takes effect if the platform allows it; if the platform has disabled it instance-wide, this tenant's own preference is still saved but has no effect until the platform re-enables it, and the page says so plainly rather than pretending the toggle works.
 - **Show device & approximate location on the approval screen** (recommended, on by default) — the real safety net against someone else triggering a sign-in on your account and it getting approved out of habit; uses the same coarse IP geolocation the platform's own risk signals already compute, never an exact location.
 
 Link expiry, the waiting-page timeout, and the resend cooldown are configured alongside Magic Link's other settings at Sign-in Methods → Magic Link, not on this page.
-
-![The Magic Link Cross-Device Sign-In page, showing the platform-disabled warning banner and the location-on-approval-screen safety toggle](/img/screenshots/console-magic-link-cross-device.png)
 
 ## Related reading
 
