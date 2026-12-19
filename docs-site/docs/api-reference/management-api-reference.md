@@ -44,7 +44,7 @@ Each endpoint group below names the capability it needs. Capabilities are ticked
 | `ReadRiskSignals` / `ManageRiskSignals` | Read / Manage risk signals | Risk, alerts, trusted devices |
 | `ManageConnectedApps` | Manage connected apps | Which apps a user has authorized |
 | `ManageMfaResets` | Manage MFA resets | MFA reset requests |
-| `ManageSignInOptions` | Manage sign-in options | Passkeys, device flow, cross-device magic link |
+| `ManageSignInOptions` | Manage sign-in options | Passkeys, device flow |
 | `ManageRelationshipTags` | Manage relationship tags | Tags and their policies |
 | `ManageAccessRules` | Manage access rules | Country restriction and per-user, per-tag, per-app and organization access rules |
 | `ManageRoleSync` | Manage role sync sources | Role sync sources |
@@ -534,12 +534,11 @@ GET|PATCH /api/v1/signin-options
   "webAuthnEnabled": true,
   "webAuthnAllowAsAuthentication": true,
   "webAuthnAllowAsMfa": true,
-  "deviceFlowEnabled": false,
-  "magicLinkCrossDeviceEnabled": true
+  "deviceFlowEnabled": false
 }
 ```
 
-Passkeys (WebAuthn) usage, the device-code flow, and cross-device magic links. These are still limited by what your platform administrator allows.
+Passkeys (WebAuthn) usage and the device-code flow. These are still limited by what your platform administrator allows. Magic Link's cross-device approval isn't a toggle here (or anywhere) — see [Magic Link](../authentication/magic-link#cross-device-sign-in) for how it's decided automatically per sign-in attempt.
 
 ## Access rules — `ManageAccessRules`
 
