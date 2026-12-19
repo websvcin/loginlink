@@ -34,6 +34,10 @@ Every tab shares the same header (name, status, quick actions), so switching tab
 
 ![The User Detail page's Overview tab, showing the shared header, the tab strip, sign-in activity, and profile fields](/img/screenshots/console-user-detail.png)
 
+## Resetting a password
+
+From the Overview tab, **Send password reset link** generates a reset link (valid 60 minutes) and emails it to the user through your tenant's configured notification channels. The link itself is also shown directly on the page — not via a redirect, so it's never carried through a cookie — with a one-click **Copy** button, in case you need to hand it to the user yourself (over the phone, in person, etc.) or the email didn't go through. If delivery failed, the page says so plainly (**"not emailed, share it yourself"**) instead of claiming success; either way, the action is recorded on the user's Activity tab.
+
 ## Risk circle, locking and unlocking
 
 In the Users and Admins lists, each person has a coloured circle with their latest sign-in risk score (green low, amber medium, red high, grey dash when nothing has been scored yet, a padlock when locked). Clicking it opens the Risk & Security tab. Admin sign-ins are scored the same way as everyone else's.
